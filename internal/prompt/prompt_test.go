@@ -26,7 +26,7 @@ import (
 var update = flag.Bool("update", false, "rewrite the golden files in fixture/")
 
 // systemTemplateSum is the SHA-256 of system.tmpl at the current Version.
-const systemTemplateSum = "93b6f8353adccd8ce279645068c6dbb2ad37bd0295b109ea15f77066e9a7caab"
+const systemTemplateSum = "8bed77173b9e1a824dc4b3f8f1b93da65691c185eaf471f7211355a1055bf3f6"
 
 func TestBuildGolden(t *testing.T) {
 	t.Parallel()
