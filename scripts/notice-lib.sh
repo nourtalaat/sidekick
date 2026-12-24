@@ -43,8 +43,9 @@ without_apache() {
 }
 
 # section prints one component: its name, then each license and notice file
-# in dir.
-section() {
+# in dir. It runs in a subshell, so its variables do not change those of the
+# script that calls it.
+section() (
 	name=$1
 	dir=$2
 
@@ -72,7 +73,7 @@ section() {
 			;;
 		esac
 	done
-}
+)
 
 # Some Go installs, such as Homebrew's, leave LICENSE out of GOROOT, so the
 # Go project's license is written out here.
