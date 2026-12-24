@@ -7262,7 +7262,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 
 ================================================================================
-npm: es-toolkit 1.52.0
+npm: es-toolkit 1.54.0
 ================================================================================
 
 LICENSE:
@@ -7598,7 +7598,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-npm: react-router 8.5.0
+npm: react-router 8.5.5
 ================================================================================
 
 LICENSE.md:
