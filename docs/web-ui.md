@@ -870,6 +870,12 @@ used by every replica within seconds.
   mode](configuration.md#read--write-mode-and-trusted-senders). Only an
   admin can save a route, so only an admin can let the model propose
   actions, and Slack commands cannot. A runtime listener is never trusted.
+  Only a signed-in admin can turn on read + write mode for a route, change
+  a route that is in it, or set `allowUntrustedWrite`: an API token gets
+  403, also one with the admin role. A token can still delete such a route,
+  and add, change and delete every other route its role allows. In Slack, an
+  admin can still change other fields of a route in read + write mode with
+  `/sidekick route set`.
   A proposal that a `read-write` route approved has `approvedByPolicy: true`
   and no decider; its `decidedAt` is the time of the approval.
 - `PUT` takes the `version` of the rule that was read. If the rule has
@@ -1337,7 +1343,7 @@ role that may call it in `x-sidekick-role`. Errors are problem details
 |---|---|
 | 400 | A parameter or body that is not valid. |
 | 401 | No session or API token, or one that expired or was revoked. |
-| 403 | A change without the CSRF token, or a role below the one the operation needs. |
+| 403 | A change without the CSRF token, a role below the one the operation needs, or an API token that asks for something only a signed-in person may do, such as turning on read + write mode for a route. |
 | 409 | The change conflicts with the current state, such as retrying a job that is not dead, changing a rule of the config file, or saving a strategy that was saved again since it was read. |
 | 422 | A body that is valid but names something that is not there, such as a finding the report does not have, a listener or route that fails the config checks, or a strategy that fails the strategy checks (the answer lists the fields). |
 | 404, 405 | No operation has this path, or this method on it. |

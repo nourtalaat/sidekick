@@ -249,6 +249,10 @@ export interface paths {
          *     with the runtime ceilings: only sources, outputs and strategies of
          *     the config file, and budgets at or below its ceilings. A failed
          *     check answers 422 with the field of each problem.
+         *
+         *     Only a signed-in admin can turn on read + write mode for a route,
+         *     change a route that is in it, or set allowUntrustedWrite. An API
+         *     token that asks for it gets 403.
          */
         post: operations["CreateRoute"];
         delete?: never;
@@ -270,6 +274,11 @@ export interface paths {
          * @description Replaces the route and turns it on or off. `version` is the version
          *     that was read; if the route changed since, the answer is 409 with
          *     code `stale`. A route of the config file answers 409.
+         *
+         *     Only a signed-in admin can turn on read + write mode for a route,
+         *     change a route that is in it, or set allowUntrustedWrite. An API
+         *     token that asks for it gets 403. A body that leaves the route as it
+         *     is changes nothing and answers 200.
          */
         put: operations["UpdateRoute"];
         post?: never;
@@ -1644,7 +1653,8 @@ export interface components {
          *     A read-write route may select only trusted intakes and listeners,
          *     unless `allowUntrustedWrite` is set. An investigation of an event
          *     that is not trusted runs in approved mode instead. Only the config
-         *     file and an admin here can set read-write; Slack commands cannot.
+         *     file and a signed-in admin can set read-write; an API token and
+         *     Slack commands cannot.
          * @enum {string}
          */
         RouteMode: "read-only" | "approved" | "read-write";
@@ -1661,7 +1671,8 @@ export interface components {
              * @description Lets a read-write route select intakes and listeners that are
              *     not trusted, and keeps read-write mode for their events. Every
              *     start logs a warning for it, and the change is in the audit
-             *     log. It has no effect in other modes.
+             *     log. It has no effect in other modes. Only a signed-in admin
+             *     can set it; an API token cannot.
              */
             allowUntrustedWrite?: boolean;
             /** @description The actions the route may propose, by their names in the config file's actions section. Empty in read-only mode. */
