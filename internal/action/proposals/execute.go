@@ -215,6 +215,10 @@ func (s *Service) run(ctx context.Context, row db.ActionProposal, route string) 
 		return s.fail(ctx, row, "The snapshot stored with the proposal cannot be read: "+s.errorText(err))
 	}
 
+	if reason := s.placeholderReason(snap); reason != "" {
+		return s.fail(ctx, row, reason)
+	}
+
 	execCtx, cancel := context.WithTimeout(ctx, ExecuteTimeout)
 	defer cancel()
 
@@ -260,6 +264,29 @@ func (s *Service) validate(ctx context.Context, a action.Action, row db.ActionPr
 	}
 
 	return nil
+}
+
+// placeholderReason says why the change of a stored snapshot must not run: it
+// would write a redaction placeholder over a real value, or its two sides
+// cannot be compared to find out. It returns "" when the change may run. A
+// proposal that an older version of Sidekick stored was never checked.
+func (s *Service) placeholderReason(snap *action.Snapshot) string {
+	if snap == nil {
+		return ""
+	}
+
+	err := action.CheckPlaceholders(*snap)
+	if err == nil {
+		return ""
+	}
+
+	refused, ok := errors.AsType[*action.PlaceholderError](err)
+	if !ok {
+		return "The snapshot stored with the proposal cannot be checked: " + s.errorText(err)
+	}
+
+	return "The change would write a redaction placeholder in place of a real value: " + cut(s.redactReason(refused.Finding), maxErrorChars) +
+		". Sidekick hid the real value from the model, so a person has to make this change."
 }
 
 // succeed stores the result of an action that ran.

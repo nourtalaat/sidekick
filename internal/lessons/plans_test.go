@@ -43,6 +43,18 @@ func TestQueryPlans(t *testing.T) {
 
 	require.NoError(t, rows.Err())
 
+	// Read before the subtests start: each subtest holds a connection for its
+	// transaction, and the pool is too small for all of them to ask for a second.
+	var (
+		feedbackID          = md5UUID(t, pool, "fb100")
+		otherFeedbackID     = md5UUID(t, pool, "fb6000")
+		investigationID     = md5UUID(t, pool, "inv100")
+		toolInvestigationID = md5UUID(t, pool, "inv500")
+		lessonID            = md5UUID(t, pool, "lesson100")
+		proposedID          = md5UUID(t, pool, "lesson5043")
+		cursorID            = md5UUID(t, pool, "lesson5100")
+	)
+
 	tests := []struct {
 		name      string
 		run       func(ctx context.Context, q *db.Queries) error
@@ -70,7 +82,7 @@ func TestQueryPlans(t *testing.T) {
 		{
 			name: "GetFeedbackToDraft",
 			run: func(ctx context.Context, q *db.Queries) error {
-				_, err := q.GetFeedbackToDraft(ctx, md5UUID(t, pool, "fb100"))
+				_, err := q.GetFeedbackToDraft(ctx, feedbackID)
 
 				return fmt.Errorf("run query: %w", err)
 			},
@@ -79,7 +91,7 @@ func TestQueryPlans(t *testing.T) {
 		{
 			name: "LessonExistsForFeedback",
 			run: func(ctx context.Context, q *db.Queries) error {
-				_, err := q.LessonExistsForFeedback(ctx, md5UUID(t, pool, "fb6000"))
+				_, err := q.LessonExistsForFeedback(ctx, otherFeedbackID)
 
 				return fmt.Errorf("run query: %w", err)
 			},
@@ -88,7 +100,7 @@ func TestQueryPlans(t *testing.T) {
 		{
 			name: "GetToolCallStep",
 			run: func(ctx context.Context, q *db.Queries) error {
-				_, err := q.GetToolCallStep(ctx, db.GetToolCallStepParams{InvestigationID: md5UUID(t, pool, "inv500"), ToolCallID: new("call-500-7")})
+				_, err := q.GetToolCallStep(ctx, db.GetToolCallStepParams{InvestigationID: toolInvestigationID, ToolCallID: new("call-500-7")})
 
 				return fmt.Errorf("run query: %w", err)
 			},
@@ -98,7 +110,7 @@ func TestQueryPlans(t *testing.T) {
 			name: "InsertDraftedLesson",
 			run: func(ctx context.Context, q *db.Queries) error {
 				_, err := q.InsertDraftedLesson(ctx, db.InsertDraftedLessonParams{
-					ID: uuid.New(), Text: "Check the deploys.", ScopeService: new("checkout-api"), Status: "proposed", FeedbackID: md5UUID(t, pool, "fb100"),
+					ID: uuid.New(), Text: "Check the deploys.", ScopeService: new("checkout-api"), Status: "proposed", FeedbackID: feedbackID,
 				})
 
 				return fmt.Errorf("run query: %w", err)
@@ -127,7 +139,7 @@ func TestQueryPlans(t *testing.T) {
 		{
 			name: "ListLessonsAfterACursor",
 			run: func(ctx context.Context, q *db.Queries) error {
-				at, id := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC), md5UUID(t, pool, "lesson5100")
+				at, id := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC), cursorID
 				_, err := q.ListLessons(ctx, db.ListLessonsParams{Status: new("proposed"), AfterAt: &at, AfterID: &id, PageSize: 51})
 
 				return fmt.Errorf("run query: %w", err)
@@ -146,7 +158,7 @@ func TestQueryPlans(t *testing.T) {
 		{
 			name: "ListLessonsOfEveryStatusAfterACursor",
 			run: func(ctx context.Context, q *db.Queries) error {
-				at, id := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC), md5UUID(t, pool, "lesson5100")
+				at, id := time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC), cursorID
 				_, err := q.ListLessons(ctx, db.ListLessonsParams{AfterAt: &at, AfterID: &id, PageSize: 51})
 
 				return fmt.Errorf("run query: %w", err)
@@ -174,7 +186,7 @@ func TestQueryPlans(t *testing.T) {
 		{
 			name: "GetLesson",
 			run: func(ctx context.Context, q *db.Queries) error {
-				_, err := q.GetLesson(ctx, md5UUID(t, pool, "lesson5100"))
+				_, err := q.GetLesson(ctx, cursorID)
 
 				return fmt.Errorf("run query: %w", err)
 			},
@@ -192,7 +204,7 @@ func TestQueryPlans(t *testing.T) {
 		{
 			name: "LockLesson",
 			run: func(ctx context.Context, q *db.Queries) error {
-				_, err := q.LockLesson(ctx, md5UUID(t, pool, "lesson100"))
+				_, err := q.LockLesson(ctx, lessonID)
 
 				return fmt.Errorf("run query: %w", err)
 			},
@@ -210,7 +222,7 @@ func TestQueryPlans(t *testing.T) {
 		{
 			name: "UpdateLesson",
 			run: func(ctx context.Context, q *db.Queries) error {
-				_, err := q.UpdateLesson(ctx, db.UpdateLessonParams{ID: md5UUID(t, pool, "lesson100"), Version: 1, Text: "Check the deploys.", Status: "active"})
+				_, err := q.UpdateLesson(ctx, db.UpdateLessonParams{ID: lessonID, Version: 1, Text: "Check the deploys.", Status: "active"})
 
 				return fmt.Errorf("run query: %w", err)
 			},
@@ -219,7 +231,7 @@ func TestQueryPlans(t *testing.T) {
 		{
 			name: "ApproveLesson",
 			run: func(ctx context.Context, q *db.Queries) error {
-				_, err := q.ApproveLesson(ctx, db.ApproveLessonParams{ID: md5UUID(t, pool, "lesson5043"), Version: 1})
+				_, err := q.ApproveLesson(ctx, db.ApproveLessonParams{ID: proposedID, Version: 1})
 
 				return fmt.Errorf("run query: %w", err)
 			},
@@ -228,7 +240,7 @@ func TestQueryPlans(t *testing.T) {
 		{
 			name: "DeleteLesson",
 			run: func(ctx context.Context, q *db.Queries) error {
-				_, err := q.DeleteLesson(ctx, md5UUID(t, pool, "lesson100"))
+				_, err := q.DeleteLesson(ctx, lessonID)
 
 				return fmt.Errorf("run query: %w", err)
 			},
@@ -237,7 +249,7 @@ func TestQueryPlans(t *testing.T) {
 		{
 			name: "ListLessonsUsedBy",
 			run: func(ctx context.Context, q *db.Queries) error {
-				_, err := q.ListLessonsUsedBy(ctx, db.ListLessonsUsedByParams{InvestigationID: md5UUID(t, pool, "inv100"), MaxRows: 50})
+				_, err := q.ListLessonsUsedBy(ctx, db.ListLessonsUsedByParams{InvestigationID: investigationID, MaxRows: 50})
 
 				return fmt.Errorf("run query: %w", err)
 			},

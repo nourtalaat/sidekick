@@ -5366,8 +5366,12 @@ an alert comes from outside. So it is limited to senders you control:
   comes from whoever is in the thread or signed in and its text steers the
   model. `allowUntrustedWrite` does not change this: it is about the senders
   the config names.
-- Only the config file and an admin in the web UI or the API can set
-  `read-write`. Slack commands cannot.
+- `read-write` is set in the config file, or by a person in the web UI.
+  Only a signed-in admin can turn on read + write mode for a route, change a
+  route that is in it, or set `allowUntrustedWrite`. An API token cannot,
+  even one with the admin role; it can still delete such a route. Slack
+  commands cannot set `read-write`. An admin can still change other fields
+  of such a route with `/sidekick route set`.
 
 ```yaml
 routes:
@@ -5691,6 +5695,12 @@ In a JSON payload, every string is redacted, object keys included, and the
 result is still valid JSON. A string value under a key that names a secret,
 such as `password` or `Authorization`, is redacted as a whole. Text and tool
 results longer than 256 KiB are cut and marked as truncated.
+
+Sidekick refuses a proposal that would write a placeholder over a real value,
+so it cannot change a file whose text a rule matches. See the [safety
+rules](actions.md#safety-rules) of actions. Keep this in mind when you turn on
+a rule that matches text in your monitor files, such as an email address in an
+annotation.
 
 The IDs that locate a Slack or Teams message (the team, tenant, channel,
 message and thread IDs or timestamps, the sender's user ID and the Teams

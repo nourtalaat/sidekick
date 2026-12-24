@@ -590,6 +590,19 @@ func TestSnapshot(t *testing.T) {
 	}
 }
 
+func TestASnapshotWithAPlaceholderIsRefused(t *testing.T) {
+	t.Parallel()
+
+	api, _ := newFakeGrafana(t)
+	r := newTestAction(t, api, limitsOf())
+
+	snap := proposed(t, r, `{"ruleUid": "rule1", "set": {"for": "10m", "annotations.summary": "Page [REDACTED:emails:3f9a1c]"}}`)
+	require.ErrorContains(t, action.CheckPlaceholders(snap), "the new value of annotations.summary holds [REDACTED:emails:3f9a1c]")
+
+	snap = proposed(t, r, setFor)
+	require.NoError(t, action.CheckPlaceholders(snap), "a change that leaves the field alone passes")
+}
+
 func TestSnapshotOfADelete(t *testing.T) {
 	t.Parallel()
 

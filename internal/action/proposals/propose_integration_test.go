@@ -125,6 +125,31 @@ func TestProposeRefusesWhatTheActionRefuses(t *testing.T) {
 	require.Zero(t, countRows(t, h, "SELECT count(*) FROM action_proposals"))
 }
 
+func TestProposeStoresNoPlaceholderOverARealValue(t *testing.T) {
+	t.Parallel()
+
+	h := setup(t)
+	h.monitor.fields = []action.Path{thresholdPath, messagePath}
+
+	propose := func(callID, message string) ProposeResult {
+		res, err := h.svc.Propose(t.Context(), ProposeRequest{
+			InvestigationID: checkoutInvestigation, ToolCallID: callID, Route: "payments", Mode: action.Approved,
+			Input: json.RawMessage(`{"action": "monitor", "params": {"threshold": 90, "message": "` + message + `"}, "reason": "x"}`),
+		})
+		require.NoError(t, err)
+
+		return res
+	}
+
+	res := propose("call-1", "Checkout is slow, page [REDACTED:emails:3f9a1c]")
+	require.Contains(t, res.Refusal, "the new value of message holds [REDACTED:emails:3f9a1c]")
+	require.Zero(t, countRows(t, h, "SELECT count(*) FROM action_proposals"), "a refused call stores nothing")
+	require.Empty(t, h.jobs(t))
+
+	require.Empty(t, propose("call-2", "Checkout is slow").Refusal, "the model can leave the placeholder out and propose again")
+	require.Equal(t, int64(1), countRows(t, h, "SELECT count(*) FROM action_proposals"))
+}
+
 func TestProposeRefusals(t *testing.T) {
 	t.Parallel()
 

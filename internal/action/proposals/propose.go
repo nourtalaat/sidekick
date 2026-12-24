@@ -315,9 +315,10 @@ func (s *Service) checkProposal(ctx context.Context, name string, checker action
 
 // snapshot reads the definition the action would change, for an action that
 // implements action.Snapshotter, and keeps it in p. It returns a refusal
-// when the action refuses the change, the definition cannot be read, or the
-// difference is empty or too large for a person to review. It runs after
-// every other check and before anything is stored.
+// when the action refuses the change, the definition cannot be read, the
+// difference is empty or too large for a person to review, or the change would
+// write a redaction placeholder over a real value. It runs after every other
+// check and before anything is stored.
 func (s *Service) snapshot(ctx context.Context, name string, p *prepared) string {
 	a := s.opts.Actions[name]
 
@@ -353,6 +354,10 @@ func (s *Service) snapshot(ctx context.Context, name string, p *prepared) string
 		return fmt.Sprintf("action %s: the change leaves the definition as it is", name)
 	}
 
+	if err := action.CheckPlaceholders(snap); err != nil {
+		return fmt.Sprintf("action %s refused this change: %s", name, s.placeholderText(err))
+	}
+
 	raw, err := json.Marshal(snap)
 	if err != nil {
 		return fmt.Sprintf("action %s gave a snapshot that does not encode: %s", name, s.refusalText(err))
@@ -380,6 +385,20 @@ func (s *Service) fixKindOf(ctx context.Context, name string, a action.Action) a
 
 		return ""
 	}
+}
+
+// placeholderText returns the text the model reads for an error of
+// action.CheckPlaceholders. Only the finding is cut, because long field names
+// must not take away what to do about it.
+func (s *Service) placeholderText(err error) string {
+	refused, ok := errors.AsType[*action.PlaceholderError](err)
+	if !ok {
+		return s.refusalText(err)
+	}
+
+	short := action.PlaceholderError{Finding: cut(s.redactReason(refused.Finding), maxRefusalChars), LeaveOut: refused.LeaveOut}
+
+	return short.Error()
 }
 
 // refusalText is the text of err for the model: redacted and cut.

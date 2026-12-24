@@ -243,6 +243,71 @@ func TestExecuteFailures(t *testing.T) {
 	}
 }
 
+// TestExecuteChecksAStoredSnapshotForPlaceholders covers proposals that a
+// version of Sidekick without the check stored.
+func TestExecuteChecksAStoredSnapshotForPlaceholders(t *testing.T) {
+	t.Parallel()
+
+	const placeholder = "[REDACTED:emails:3f9a1c]"
+
+	tests := []struct {
+		name      string
+		snapshot  string
+		wantError string
+	}{
+		{
+			name:      "a monitor with a placeholder over a real value",
+			snapshot:  `{"target":"monitor/1","before":{"message":"Page payments@example.com"},"after":{"message":"Page ` + placeholder + `"}}`,
+			wantError: "The change would write a redaction placeholder in place of a real value: the new value of message holds " + placeholder,
+		},
+		{name: "a monitor without one", snapshot: `{"target":"monitor/1","before":{"for":"5m"},"after":{"for":"10m"}}`},
+		{name: "files, by blob ID", snapshot: `{"target":"repo","before":{"rules/a.yaml":"3b18e512dba79e4c8300dd08aeb37f8e728b8dad"},"after":{"rules/a.yaml":"ce013625030ba8dba906f756967f9e9ca394464a"}}`},
+		{name: "a rollback", snapshot: `{"target":"app","revision":true,"before":{"notes":"a"},"after":{"notes":"` + placeholder + `"}}`},
+		{name: "a delete", snapshot: `{"target":"monitor/1","before":{"message":"` + placeholder + `"},"after":null}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			h := setup(t)
+			id := uuid.New()
+
+			_, err := h.pool.Exec(t.Context(), `
+				INSERT INTO action_proposals (id, investigation_id, action, params, reason, mode, status, idempotency_key, proposed_at, expires_at, snapshot)
+				VALUES ($1, $2, 'monitor-note', '{"board": "ops", "title": "x"}', 'x', 'approved', 'proposed', 'sidekick/' || $1::uuid::text, $3::timestamptz, $3::timestamptz + interval '1 day', $4::jsonb)`,
+				id, checkoutInvestigation, h.clock.Now(), tt.snapshot)
+			require.NoError(t, err)
+
+			_, err = h.svc.Approve(t.Context(), id, Decider{UserID: anaUser})
+			require.NoError(t, err)
+
+			ran, err := h.runJob(t)
+			require.True(t, ran)
+			require.NoError(t, err, "the job is done")
+
+			row := h.row(t, id)
+
+			if tt.wantError == "" {
+				require.Equal(t, "succeeded", row.Status)
+				require.Len(t, h.note.callList(), 1)
+
+				return
+			}
+
+			require.Equal(t, "failed", row.Status)
+			require.NotNil(t, row.Error)
+			require.Contains(t, *row.Error, tt.wantError)
+			require.NotContains(t, *row.Error, "payments@example.com")
+			require.Empty(t, h.note.callList(), "the action is not called")
+			require.Equal(t, AuditFailed, last(h.auditActions(t, id)))
+
+			ran, _ = h.runJob(t)
+			require.False(t, ran, "the job does not try again")
+		})
+	}
+}
+
 func TestExecuteFailsForGoodWhenTheJobIsDead(t *testing.T) {
 	t.Parallel()
 

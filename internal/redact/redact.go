@@ -54,6 +54,11 @@ const (
 // text that wrote it may have put it there to hide a secret behind it.
 var placeholderPattern = regexp.MustCompile(`\[REDACTED:[a-z][a-z0-9_-]{0,31}:[0-9a-f]{6}\]`)
 
+// writtenPlaceholder finds a placeholder in a text that a model wrote. The
+// model can shorten one, so the rule and the hash may be missing, and the
+// letters may be in either case.
+var writtenPlaceholder = regexp.MustCompile(`(?i)\[REDACTED(?:\]|:[^\s\[\]]*\])`)
+
 // processKey is the random hash key shared by every Redactor in this
 // process that has no key of its own.
 var processKey = sync.OnceValues(func() ([]byte, error) {
@@ -325,6 +330,27 @@ func New(opts Options) (*Redactor, error) {
 	r.macs.New = func() any { return hmac.New(sha256.New, key) }
 
 	return r, nil
+}
+
+// NewPlaceholders returns the placeholders in updated that current does not
+// hold anywhere, each once, in the order they first appear. A text that was
+// written from a redacted copy of current has them where the copy hid a real
+// value, so writing it would replace that value. Backslashes are ignored in
+// both texts, because regular expressions and JSON escape the brackets. A
+// shortened placeholder, such as [REDACTED] or [REDACTED:emails], counts too.
+func NewPlaceholders(updated, current string) []string {
+	updated = strings.ReplaceAll(updated, `\`, "")
+	current = strings.ReplaceAll(current, `\`, "")
+
+	var added []string
+
+	for _, p := range writtenPlaceholder.FindAllString(updated, -1) {
+		if !strings.Contains(current, p) && !slices.Contains(added, p) {
+			added = append(added, p)
+		}
+	}
+
+	return added
 }
 
 // selectBuiltIns returns the named built-in rules in priority order, or the

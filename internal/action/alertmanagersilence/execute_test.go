@@ -163,6 +163,25 @@ func TestExecuteChecksTheLimitsAgain(t *testing.T) {
 	}
 }
 
+// A proposal stored before Sidekick refused placeholders in matchers can
+// still hold one. action.ErrLimit fails it for good when it runs.
+func TestExecuteOfAStoredProposalWithAPlaceholder(t *testing.T) {
+	t.Parallel()
+
+	api, am := newFakeAM(t, "")
+	raw := paramsJSON(t, params{
+		Matchers: []mute.Matcher{eq("alertname", "HighLatency"), eq("service", "checkout-api"), {Name: "owner", Value: "[REDACTED:emails:3f9a1c]"}},
+		Duration: "1h", Comment: "Planned work",
+	})
+
+	snap := action.Snapshot{Target: "alertmanager:silence", After: raw}
+
+	_, err := newTestSilencer(t, api, am, testConfig(api.URL())).Execute(t.Context(), invocation(raw, snap))
+	require.ErrorIs(t, err, action.ErrLimit)
+	require.ErrorContains(t, err, "matcher 3: the value holds [REDACTED:emails:3f9a1c]")
+	require.Empty(t, api.Requests(), "a refused run calls nothing")
+}
+
 func TestExecuteRefusesASnapshotThatIsNotOfTheParameters(t *testing.T) {
 	t.Parallel()
 

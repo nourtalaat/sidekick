@@ -203,6 +203,20 @@ func TestSnapshot(t *testing.T) {
 	require.Empty(t, e.validator.seen(), "the validator is asked by CheckProposal, not by Snapshot")
 }
 
+func TestASnapshotWithAPlaceholderIsRefused(t *testing.T) {
+	t.Parallel()
+
+	e := newEnv(t)
+
+	snap, err := e.rule.Snapshot(t.Context(), ruleParams(latency(`{"for": "10m", "annotations.summary": "Page [REDACTED:emails:3f9a1c]"}`)))
+	require.NoError(t, err)
+	require.ErrorContains(t, action.CheckPlaceholders(snap), "the new value of checkout.rules.HighLatency.annotations.summary holds [REDACTED:emails:3f9a1c]")
+
+	snap, err = e.rule.Snapshot(t.Context(), slower)
+	require.NoError(t, err)
+	require.NoError(t, action.CheckPlaceholders(snap), "a change that leaves the field alone passes")
+}
+
 func TestSnapshotTreatsANumberExpressionAsText(t *testing.T) {
 	t.Parallel()
 
