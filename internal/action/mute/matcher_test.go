@@ -50,6 +50,18 @@ func TestCheckMatchers(t *testing.T) {
 		{name: "a bad regular expression", matchers: []mute.Matcher{{Name: "a", Value: "(", IsRegex: true, IsEqual: true}}, wantErr: "not a regular expression"},
 		{name: "a bad value that is not a regular expression", matchers: []mute.Matcher{eq("a", "(")}},
 		{name: "invalid UTF-8", matchers: []mute.Matcher{eq("a", "b\xff")}, wantErr: "not valid UTF-8"},
+		{
+			name: "a redaction placeholder", matchers: []mute.Matcher{eq("a", "b"), eq("owner", "[REDACTED:emails:3f9a1c]")},
+			wantErr: "matcher 2: the value holds [REDACTED:emails:3f9a1c], a placeholder for a value that Sidekick hid from you",
+		},
+		{
+			name: "a redaction placeholder in a not-equal pattern", matchers: []mute.Matcher{{Name: "owner", Value: "a|[REDACTED:emails:3f9a1c]", IsRegex: true}},
+			wantErr: "leave the silence out if none of them identifies the alert",
+		},
+		{
+			name: "a redaction placeholder with escaped brackets", matchers: []mute.Matcher{{Name: "owner", Value: `\[REDACTED:emails:3f9a1c\]`, IsRegex: true}},
+			wantErr: "matcher 1: the value holds [REDACTED:emails:3f9a1c], a placeholder",
+		},
 		{name: "the second matcher is the bad one", matchers: []mute.Matcher{eq("a", "b"), eq("", "b")}, wantErr: "matcher 2:"},
 	}
 

@@ -45,6 +45,11 @@ func TestValidate(t *testing.T) {
 				mute.Matcher{Name: "env", Value: "prod|stage", IsRegex: true, IsEqual: true}, mute.Matcher{Name: "severity", Value: "page"}),
 			duration: "1h", comment: "Planned work",
 		},
+		{name: "a comment with a redaction placeholder", matchers: inScope, duration: "1h", comment: "Asked by [REDACTED:emails:3f9a1c]"},
+		{
+			name: "a matcher with a redaction placeholder", matchers: append(append([]mute.Matcher{}, inScope...), mute.Matcher{Name: "owner", Value: "[REDACTED:emails:3f9a1c]"}),
+			duration: "1h", comment: "Planned work", wantErr: action.ErrLimit, wantText: "matcher 3: the value holds [REDACTED:emails:3f9a1c]",
+		},
 		{name: "the most matchers", matchers: extra(mute.MaxMatchers - len(inScope)), duration: "1h", comment: "Planned work"},
 		{
 			name: "one matcher too many", matchers: extra(mute.MaxMatchers - len(inScope) + 1), duration: "1h", comment: "Planned work",
