@@ -26,7 +26,7 @@ import (
 var update = flag.Bool("update", false, "rewrite the golden files in fixture/")
 
 // systemTemplateSum is the SHA-256 of system.tmpl at the current Version.
-const systemTemplateSum = "8bed77173b9e1a824dc4b3f8f1b93da65691c185eaf471f7211355a1055bf3f6"
+const systemTemplateSum = "dd332b4f6c0410e4373b4090369cc670c25f994c2d2679b258d3b9e674c70a40"
 
 func TestBuildGolden(t *testing.T) {
 	t.Parallel()
@@ -239,8 +239,7 @@ func TestBuildProposeRule(t *testing.T) {
 				require.Contains(t, req.System[0].Text, "submit_verdict ends the run, and so does any other call that gives your final answer")
 				require.Contains(t, req.System[0].Text, "If you cannot read all of an existing file that the action changes")
 				require.Contains(t, req.System[0].Text, "If your verdict is duplicate, propose nothing either")
-				require.Contains(t, req.System[0].Text, "If your verdict is known_issue, point to the ticket and do not propose a fix for the cause")
-				require.Contains(t, req.System[0].Text, "a silence for a harmless cause that the ticket announces is still right")
+				require.Contains(t, req.System[0].Text, "If your verdict is known_issue, point to the ticket and propose nothing, with one exception: a silence for a harmless cause that the ticket announces")
 			} else {
 				require.Equal(t, systemPrompt, req.System[0].Text)
 				require.NotContains(t, req.System[0].Text, action.ProposeActionTool)
