@@ -148,9 +148,12 @@ The model sees the built-in tools and the tools of the route's sources:
   proposes nothing when no action fits, when it cannot read the whole
   current content of a file the action changes, when a rollback has no
   change to blame, when a silence would hide a real problem, or when the
-  verdict is inconclusive. For a duplicate or a known issue it also proposes
-  nothing, and points to the open incident or ticket instead. Without
-  `propose_action` the prompt has no such text.
+  verdict is inconclusive. For a duplicate it also proposes nothing, and
+  points to the open alert, incident or investigation instead. For a known
+  issue it points to the ticket and proposes no fix for the cause, but it
+  may propose a silence for a harmless cause that the ticket announces, such
+  as planned maintenance. Without `propose_action` the prompt has no such
+  text.
 - **Source tools** are named `<source>__<tool>`, for example
   `signoz__search_logs`. A route's `sources` list limits them to those
   sources; without one, every source's tools are offered. See
