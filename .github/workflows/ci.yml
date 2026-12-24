@@ -233,7 +233,8 @@ jobs:
           persist-credentials: false
 
       # The Go modules linked into the tools are left out of this build's
-      # NOTICE; the release build lists them.
+      # NOTICE; the release build lists them. This build still checks that
+      # each has a path and a version the release build can download.
       - name: Build the validator image
         run: docker build -f Dockerfile.validator -t sidekick-validator:ci --build-arg VERSION=ci --build-arg COMMIT="$GITHUB_SHA" --build-arg NOTICE_MODULES=false .
 
