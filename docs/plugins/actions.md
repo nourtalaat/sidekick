@@ -174,6 +174,27 @@ the approver read is what your `Execute` gets. Your part:
   still acceptable to approve: limits on how much it can change, and a draft
   or reversible form of the change where the service has one.
 
+### Redaction placeholders
+
+The model reads tool results after [redaction](../configuration.md#redaction),
+so it can copy a placeholder such as `[REDACTED:emails:3f9a1c]` into a
+parameter. Your action must not write it over the real value. What you do
+depends on the action:
+
+- It changes something in place and implements `action.Snapshotter`: nothing.
+  Sidekick compares `Before` and `After` field by field when the model
+  proposes and again when the proposal runs, and refuses a new placeholder. It
+  does not check a snapshot that creates something.
+- It writes files: call `gitchange.CheckPlaceholders` with each file and its
+  content on the base branch, in the check that `CheckProposal` and `Execute`
+  share.
+- It creates something or has no snapshot, and a system uses the value, such
+  as the matcher of a silence: call `redact.NewPlaceholders(value, current)`
+  in `Validate`, with an empty `current` when nothing exists yet. Refuse with
+  an error that wraps `action.ErrLimit` when it returns any.
+- It writes only text for people, such as a comment: nothing. A placeholder
+  does no harm there.
+
 ## Step 7: registration in the binary
 
 Add a blank import of your package to `internal/plugins/plugins.go`, which

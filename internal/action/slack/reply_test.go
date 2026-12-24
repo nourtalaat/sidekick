@@ -76,6 +76,7 @@ func TestReplyValidate(t *testing.T) {
 		wantLimit bool
 	}{
 		{name: "a reply", params: replyOK},
+		{name: "a reply with a redaction placeholder", params: `{"text": "Asked by [REDACTED:emails:3f9a1c]."}`},
 		{name: "a reply at the limit", params: `{"text": "` + strings.Repeat("x", maxReplyChars) + `"}`},
 		{name: "too long", params: `{"text": "` + strings.Repeat("x", maxReplyChars+1) + `"}`, wantErr: "1501 characters, at most 1500: outside configured limits: text: too long", wantLimit: true},
 		{name: "empty", params: `{"text": "  "}`, wantErr: "text: required"},

@@ -424,6 +424,19 @@ func TestSnapshot(t *testing.T) {
 	}
 }
 
+func TestASnapshotWithAPlaceholderIsRefused(t *testing.T) {
+	t.Parallel()
+
+	api, _ := newFakeDatadog(t)
+	m := newTestAction(t, api, limitsOf())
+
+	snap := proposed(t, m, `{"monitorId": 123, "set": {"options.thresholds.critical": 3, "message": "Latency is high [REDACTED:emails:3f9a1c]"}}`)
+	require.ErrorContains(t, action.CheckPlaceholders(snap), "the new value of message holds [REDACTED:emails:3f9a1c]")
+
+	snap = proposed(t, m, raiseCritical)
+	require.NoError(t, action.CheckPlaceholders(snap), "a change that leaves the field alone passes")
+}
+
 func TestSnapshotOfADelete(t *testing.T) {
 	t.Parallel()
 

@@ -168,6 +168,19 @@ Sidekick does not wait for the service to recover: the
 - **Limits are checked twice.** Sidekick checks the parameters against the
   action's limits when the model proposes and again when the proposal runs.
   See [the `actions` section](configuration.md#actions).
+- **A hidden value is never written over.** The model reads files, monitors
+  and alerts with secrets and personal data replaced by placeholders (see
+  [redaction](configuration.md#redaction)). A proposal is refused when its new
+  file content or field value holds a placeholder that is not there now, or
+  when a matcher of a silence holds one. A shortened placeholder, such as
+  `[REDACTED]`, counts too. Text for people, such as a ticket, a
+  Slack reply, a pull request description or the comment of a silence, may
+  hold one.
+- **Sidekick cannot change a file whose text it had to redact.** The model
+  gives the whole new content of a file, and it cannot give a value it has not
+  seen, even when the change is on another line. A person makes that change.
+  A monitor changed in its tool is different: only the fields that hold a
+  hidden value are out of reach.
 
 ## Read sources that pair with each family
 

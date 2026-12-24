@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -133,6 +134,8 @@ func TestSnapshotRefusesWhatTheLimitsDoNotAllow(t *testing.T) {
 		{name: "the longest duration", p: params{Matchers: inside, Duration: "2h", Comment: "work"}, ok: true},
 		{name: "just above the longest duration", p: params{Matchers: inside, Duration: "2h0m1s", Comment: "work"}},
 		{name: "no comment", p: params{Matchers: inside, Duration: "1h", Comment: "  "}},
+		{name: "a matcher with a redaction placeholder", p: params{Matchers: append(slices.Clone(inside), eq("owner", "[REDACTED:emails:3f9a1c]")), Duration: "1h", Comment: "work"}},
+		{name: "a comment with a redaction placeholder", p: params{Matchers: inside, Duration: "1h", Comment: "Asked by [REDACTED:emails:3f9a1c]"}, ok: true},
 		{name: "too many matchers", p: params{Matchers: many, Duration: "1h", Comment: "work"}},
 	}
 

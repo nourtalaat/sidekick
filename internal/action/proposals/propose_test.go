@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/nourtalaat/sidekick/internal/action"
+	"github.com/nourtalaat/sidekick/internal/redact"
 )
 
 // offline returns a Service that checks proposals but cannot store them:
@@ -329,6 +330,105 @@ func repeat(s string, n int) string {
 	}
 
 	return string(out)
+}
+
+// snapshotNote is a fake note with a snapshot of the test's choice.
+type snapshotNote struct {
+	*fakeNote
+	snap action.Snapshot
+}
+
+func (n snapshotNote) Snapshot(context.Context, json.RawMessage) (action.Snapshot, error) {
+	return n.snap, nil
+}
+
+func TestPrepareRefusesAPlaceholder(t *testing.T) {
+	t.Parallel()
+
+	const placeholder = "[REDACTED:emails:3f9a1c]"
+
+	redactor, err := redact.New(redact.Options{HashKey: []byte("test-hash-key")})
+	require.NoError(t, err)
+
+	tests := []struct {
+		name          string
+		before, after string
+		want          string
+	}{
+		{
+			name: "over a real value", before: `{"annotations":{"summary":"Page payments@example.com"}}`, after: `{"annotations":{"summary":"Page ` + placeholder + `"}}`,
+			want: "action note refused this change: the new value of annotations.summary holds " + placeholder +
+				". Leave out every field that holds one; if the fix needs it, describe the fix in the report for a person to make. " +
+				"Sidekick puts such a placeholder where it hid a value from you, so this change would write the placeholder in place of the real value",
+		},
+		{
+			name:   "below a key the model has not seen",
+			before: `{"routes":{"payments@example.com":{"to":"a"}}}`, after: `{"routes":{"payments@example.com":{"to":"` + placeholder + `"}}}`,
+			want: "holds " + placeholder,
+		},
+		{
+			name:   "in fields with long names, whose refusal is cut",
+			before: `{}`, after: `{"` + repeat("a", maxRefusalChars) + `":"[REDACTED:a:000001]","` + repeat("b", maxRefusalChars) + `":"[REDACTED:b:000001]","` + repeat("c", maxRefusalChars) + `":"[REDACTED:c:000001]"}`,
+			want: "…. Leave out every field that holds one; if the fix needs it, describe the fix in the report for a person to make. Sidekick puts",
+		},
+		{name: "that is there already", before: `{"message":"` + placeholder + `","for":"5m"}`, after: `{"message":"` + placeholder + `","for":"10m"}`},
+		{name: "in the comment of a new silence", before: `null`, after: `{"comment":"for ` + placeholder + `"}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			note := snapshotNote{fakeNote: newFakeNote("note"), snap: action.Snapshot{Target: "t", Before: json.RawMessage(tt.before), After: json.RawMessage(tt.after)}}
+
+			s, err := New(Options{
+				Pool: new(pgxpool.Pool), Redactor: redactor, Actions: map[string]action.Action{"note": note},
+				Policy: action.StaticPolicy{"payments": {Mode: action.Approved, Actions: []string{"note"}}},
+			})
+			require.NoError(t, err)
+
+			got, refusal := s.prepare(t.Context(), ProposeRequest{
+				Route: "payments", Mode: action.Approved,
+				Input: json.RawMessage(`{"action": "note", "params": {"board": "ops", "title": "Ask ` + placeholder + `"}, "reason": "Asked by ` + placeholder + `."}`),
+			})
+			require.Contains(t, refusal, tt.want)
+			require.NotContains(t, refusal, "payments@example.com")
+			require.Equal(t, tt.want == "", refusal == "", "refused: %s", refusal)
+			require.Equal(t, refusal == "", got.snapshot != nil)
+		})
+	}
+}
+
+func TestPlaceholderReason(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		snap *action.Snapshot
+		want string
+	}{
+		{name: "no snapshot"},
+		{name: "no placeholder", snap: &action.Snapshot{Before: json.RawMessage(`{"a":1}`), After: json.RawMessage(`{"a":2}`)}},
+		{
+			name: "a placeholder", snap: &action.Snapshot{Before: json.RawMessage(`{"a":"x"}`), After: json.RawMessage(`{"a":"[REDACTED:emails:3f9a1c]"}`)},
+			want: "The change would write a redaction placeholder in place of a real value: the new value of a holds [REDACTED:emails:3f9a1c]. " +
+				"Sidekick hid the real value from the model, so a person has to make this change.",
+		},
+		{
+			name: "a snapshot that cannot be compared", snap: &action.Snapshot{Before: json.RawMessage(`{`), After: json.RawMessage(`{}`)},
+			want: "The snapshot stored with the proposal cannot be checked: compare the snapshot: ",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := new(Service).placeholderReason(tt.snap)
+			require.Contains(t, got, tt.want)
+			require.Equal(t, tt.want == "", got == "", "reason: %s", got)
+		})
+	}
 }
 
 func TestProposalID(t *testing.T) {

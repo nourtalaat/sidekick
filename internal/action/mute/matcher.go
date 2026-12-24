@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/nourtalaat/sidekick/internal/action"
+	"github.com/nourtalaat/sidekick/internal/redact"
 )
 
 // The limits on the matchers of one mute. They keep a proposal short enough
@@ -47,8 +48,9 @@ type Matcher struct {
 
 // CheckMatchers checks one mute's matchers: from one to MaxMatchers of
 // them, each with a label name of letters, digits and underscores, a
-// value, both within their byte limits and not empty, and a pattern that
-// compiles when IsRegex is set. The error wraps action.ErrLimit.
+// value, both within their byte limits and not empty, no redaction placeholder
+// in the value, and a pattern that compiles when IsRegex is set. The error
+// wraps action.ErrLimit.
 func CheckMatchers(matchers []Matcher) error {
 	if len(matchers) == 0 || len(matchers) > MaxMatchers {
 		return fmt.Errorf("a mute needs from 1 to %d matchers, and this one has %d: %w", MaxMatchers, len(matchers), action.ErrLimit)
@@ -96,6 +98,11 @@ func (m Matcher) check() error {
 		return fmt.Errorf("%q is not a label name: use letters, digits and underscores, and do not start with a digit", m.Name)
 	case !utf8.ValidString(m.Value):
 		return errBadValue
+	}
+
+	if hidden := redact.NewPlaceholders(m.Value, ""); len(hidden) > 0 {
+		return fmt.Errorf("the value holds %s, a placeholder for a value that Sidekick hid from you, so the matcher would match nothing or mute the wrong alerts; "+
+			"use other matchers, and leave the silence out if none of them identifies the alert", action.NameSome(hidden))
 	}
 
 	if m.IsRegex {

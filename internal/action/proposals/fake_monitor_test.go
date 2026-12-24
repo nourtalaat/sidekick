@@ -21,8 +21,7 @@ var monitorSchema = json.RawMessage(`{
   }
 }`)
 
-// The fields of the fake monitor that its parameters set, and the one field
-// its limits allow.
+// The fields of the fake monitor that its parameters set.
 var (
 	thresholdPath = action.Path{"options", "critical"}
 	messagePath   = action.Path{"message"}
@@ -37,9 +36,11 @@ const startMonitor = `{"message":"Checkout is slow","options":{"critical":80,"no
 // fakeMonitor is an action that changes a monitor of a made-up service in
 // place. It keeps the monitor's definition and a version that grows with
 // every change, like a service that reports when a monitor was modified.
-// Its limits allow the threshold, not the message.
+// Its limits allow the threshold, not the message, unless fields says so.
 type fakeMonitor struct {
 	name string
+	// fields are the fields its limits allow.
+	fields []action.Path
 
 	mu      sync.Mutex
 	live    json.RawMessage
@@ -77,7 +78,7 @@ func (m fixingMonitor) FixKind() action.FixKind {
 }
 
 func newFakeMonitor(name string) *fakeMonitor {
-	return &fakeMonitor{name: name, live: json.RawMessage(startMonitor), version: 1}
+	return &fakeMonitor{name: name, fields: []action.Path{thresholdPath}, live: json.RawMessage(startMonitor), version: 1}
 }
 
 func (m *fakeMonitor) Spec() action.Spec {
@@ -137,7 +138,7 @@ func (m *fakeMonitor) Snapshot(_ context.Context, params json.RawMessage) (actio
 		return action.Snapshot{}, fmt.Errorf("diff: %w", err)
 	}
 
-	if err := action.CheckFields([]action.Path{thresholdPath}, deltas); err != nil {
+	if err := action.CheckFields(m.fields, deltas); err != nil {
 		return action.Snapshot{}, fmt.Errorf("check the fields: %w", err)
 	}
 
