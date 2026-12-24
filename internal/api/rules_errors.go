@@ -26,6 +26,10 @@ const (
 // does not know the path it was loaded from; Helm renders it as this.
 const configFileName = "sidekick.yaml"
 
+// detailReadWriteByPerson answers a token that asks for a route change only
+// a signed-in admin may make.
+const detailReadWriteByPerson = "Only a signed-in admin can turn on read + write mode for a route, change a route that is in it, or set allowUntrustedWrite."
+
 // configPathRoots are the first parts of the field paths that the config
 // checks give to runtime rules, by kind.
 var configPathRoots = map[string]string{
@@ -58,6 +62,8 @@ func ruleError(err error, kind, name string) error {
 			Status: http.StatusConflict, Code: codeConflict,
 			Detail: fmt.Sprintf("The %s %s was changed at the same moment by someone else. Try again.", kind, name),
 		}
+	case errors.Is(err, rules.ErrNeedsPerson):
+		return problemf(http.StatusForbidden, detailReadWriteByPerson)
 	case errors.Is(err, rules.ErrNotFound):
 		return &Error{Status: http.StatusNotFound, Code: codeNotFound, Detail: fmt.Sprintf("No runtime %s is named %s.", kind, name)}
 	default:

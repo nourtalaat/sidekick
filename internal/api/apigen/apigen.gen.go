@@ -2041,7 +2041,8 @@ type NewRoute struct {
 	// AllowUntrustedWrite Lets a read-write route select intakes and listeners that are
 	// not trusted, and keeps read-write mode for their events. Every
 	// start logs a warning for it, and the change is in the audit
-	// log. It has no effect in other modes.
+	// log. It has no effect in other modes. Only a signed-in admin
+	// can set it; an API token cannot.
 	AllowUntrustedWrite *bool `json:"allowUntrustedWrite,omitempty"`
 
 	// Budgets Limits of one investigation. Zero or empty uses the global value.
@@ -2066,7 +2067,8 @@ type NewRoute struct {
 	// A read-write route may select only trusted intakes and listeners,
 	// unless `allowUntrustedWrite` is set. An investigation of an event
 	// that is not trusted runs in approved mode instead. Only the config
-	// file and an admin here can set read-write; Slack commands cannot.
+	// file and a signed-in admin can set read-write; an API token and
+	// Slack commands cannot.
 	Mode    *RouteMode `json:"mode,omitempty"`
 	Name    string     `json:"name"`
 	Outputs *[]string  `json:"outputs,omitempty"`
@@ -2691,7 +2693,8 @@ type Route struct {
 	// AllowUntrustedWrite Lets a read-write route select intakes and listeners that are
 	// not trusted, and keeps read-write mode for their events. Every
 	// start logs a warning for it, and the change is in the audit
-	// log. It has no effect in other modes.
+	// log. It has no effect in other modes. Only a signed-in admin
+	// can set it; an API token cannot.
 	AllowUntrustedWrite *bool `json:"allowUntrustedWrite,omitempty"`
 
 	// Budgets Limits of one investigation. Zero or empty uses the global value.
@@ -2720,7 +2723,8 @@ type Route struct {
 	// A read-write route may select only trusted intakes and listeners,
 	// unless `allowUntrustedWrite` is set. An investigation of an event
 	// that is not trusted runs in approved mode instead. Only the config
-	// file and an admin here can set read-write; Slack commands cannot.
+	// file and a signed-in admin can set read-write; an API token and
+	// Slack commands cannot.
 	Mode    *RouteMode `json:"mode,omitempty"`
 	Name    string     `json:"name"`
 	Outputs *[]string  `json:"outputs,omitempty"`
@@ -2800,7 +2804,8 @@ type RouteMatch struct {
 // A read-write route may select only trusted intakes and listeners,
 // unless `allowUntrustedWrite` is set. An investigation of an event
 // that is not trusted runs in approved mode instead. Only the config
-// file and an admin here can set read-write; Slack commands cannot.
+// file and a signed-in admin can set read-write; an API token and
+// Slack commands cannot.
 type RouteMode string
 
 // RouteSpec The parts of a route that a person sets, with the keys they have in sidekick.yaml.
@@ -2811,7 +2816,8 @@ type RouteSpec struct {
 	// AllowUntrustedWrite Lets a read-write route select intakes and listeners that are
 	// not trusted, and keeps read-write mode for their events. Every
 	// start logs a warning for it, and the change is in the audit
-	// log. It has no effect in other modes.
+	// log. It has no effect in other modes. Only a signed-in admin
+	// can set it; an API token cannot.
 	AllowUntrustedWrite *bool `json:"allowUntrustedWrite,omitempty"`
 
 	// Budgets Limits of one investigation. Zero or empty uses the global value.
@@ -2836,7 +2842,8 @@ type RouteSpec struct {
 	// A read-write route may select only trusted intakes and listeners,
 	// unless `allowUntrustedWrite` is set. An investigation of an event
 	// that is not trusted runs in approved mode instead. Only the config
-	// file and an admin here can set read-write; Slack commands cannot.
+	// file and a signed-in admin can set read-write; an API token and
+	// Slack commands cannot.
 	Mode    *RouteMode `json:"mode,omitempty"`
 	Outputs *[]string  `json:"outputs,omitempty"`
 
@@ -2854,7 +2861,8 @@ type RouteUpdate struct {
 	// AllowUntrustedWrite Lets a read-write route select intakes and listeners that are
 	// not trusted, and keeps read-write mode for their events. Every
 	// start logs a warning for it, and the change is in the audit
-	// log. It has no effect in other modes.
+	// log. It has no effect in other modes. Only a signed-in admin
+	// can set it; an API token cannot.
 	AllowUntrustedWrite *bool `json:"allowUntrustedWrite,omitempty"`
 
 	// Budgets Limits of one investigation. Zero or empty uses the global value.
@@ -2880,7 +2888,8 @@ type RouteUpdate struct {
 	// A read-write route may select only trusted intakes and listeners,
 	// unless `allowUntrustedWrite` is set. An investigation of an event
 	// that is not trusted runs in approved mode instead. Only the config
-	// file and an admin here can set read-write; Slack commands cannot.
+	// file and a signed-in admin can set read-write; an API token and
+	// Slack commands cannot.
 	Mode    *RouteMode `json:"mode,omitempty"`
 	Outputs *[]string  `json:"outputs,omitempty"`
 
