@@ -21,8 +21,8 @@ COPY web/ ./
 COPY assets/ /src/assets/
 RUN npm run build
 
-# golang:1.26.10-trixie
-FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.26.10-trixie@sha256:909771fef53e3dcb0950255f0c9a8b4728c3b841e61509c7b29b098de7ee02d4 AS build
+# golang:1.26.12-trixie
+FROM --platform=$BUILDPLATFORM docker.io/library/golang:1.26.12-trixie@sha256:b2c8c53becd3d01a624909c470eb30447fd04bbdd6785b24dfc6ec9842f73045 AS build
 
 ARG TARGETOS
 ARG TARGETARCH
