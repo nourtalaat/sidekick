@@ -26,7 +26,7 @@ import (
 var update = flag.Bool("update", false, "rewrite the golden files in fixture/")
 
 // systemTemplateSum is the SHA-256 of system.tmpl at the current Version.
-const systemTemplateSum = "f22d371263030b83b74d509fe28fffd0e34121256cf66f5dfc85a8ef6941c466"
+const systemTemplateSum = "068521b4c8677d35e72294062ec1c00e9c094846f42c4e4d0585e2f81ed5cb1e"
 
 func TestBuildGolden(t *testing.T) {
 	t.Parallel()
@@ -229,11 +229,14 @@ func TestBuildProposeRule(t *testing.T) {
 
 			require.Len(t, req.System, 2)
 			require.Equal(t, tt.wantRule, strings.Contains(req.System[0].Text, "# Proposing a fix"))
+			require.NotContains(t, req.System[0].Text, report.AnswerFollowUpTool, "a first run does not have this tool")
 
 			if tt.wantRule {
 				require.Equal(t, systemPromptWithActions, req.System[0].Text)
 				require.Contains(t, req.System[0].Text, "You have the propose_action tool.")
-				require.Contains(t, req.System[0].Text, "propose it before you call submit_verdict")
+				require.Contains(t, req.System[0].Text, "Your other tools only read, so a proposal is the only way you can change a system.")
+				require.Contains(t, req.System[0].Text, "propose it before you end the run")
+				require.Contains(t, req.System[0].Text, "submit_verdict ends the run, and so does any other call that gives your final answer")
 				require.Contains(t, req.System[0].Text, "If you cannot read all of an existing file that the action changes")
 				require.Contains(t, req.System[0].Text, "If your verdict is duplicate or known_issue, propose nothing either")
 			} else {
