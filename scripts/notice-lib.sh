@@ -113,9 +113,14 @@ EOF
 # go_module_section prints one Go module, given as path@version: its
 # license and notice files from the module cache, downloaded first when
 # needed, which checks the module against the checksum database.
-# It returns 1, printing nothing, when the module cannot be downloaded.
+# When the module cannot be downloaded it prints Go's error to standard
+# error and returns 1.
 go_module_section() {
-	json=$(go mod download -json "$1") || return 1
+	if ! json=$(go mod download -json "$1"); then
+		printf '%s\n' "$json" | grep '"Error":' >&2
+		return 1
+	fi
+
 	dir=$(echo "$json" | sed -n 's/^[[:space:]]*"Dir": "\(.*\)",$/\1/p')
 	if [ -z "$dir" ]; then
 		return 1

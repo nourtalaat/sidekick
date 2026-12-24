@@ -56,6 +56,35 @@ modules() {
 	' "$1"
 }
 
+# download gets the modules of a list into the module cache, with one
+# `go mod download` for all of them, which keeps its connections to the
+# module proxy open. With one process per module, each opens its own
+# connections, and the build failed when one of those many hundreds got no
+# answer in time. A download that still fails is tried again, a fixed
+# number of times; modules that are in the cache by then are not fetched
+# twice. Go's error for each module goes to standard error.
+download() {
+	attempt=1
+
+	until xargs go mod download -json <"$1" >"$work/downloads"; do
+		echo "validator-notice: download attempt $attempt of $download_attempts failed for:" >&2
+		awk '
+			$1 == "\"Path\":" { path = $2 }
+			$1 == "\"Version\":" { version = $2 }
+			$1 == "\"Error\":" { print path "@" version; print }
+		' "$work/downloads" | sed 's/^"\(.*\)",@"\(.*\)",$/\1@\2/' >&2
+
+		if [ "$attempt" -ge "$download_attempts" ]; then
+			return 1
+		fi
+
+		attempt=$((attempt + 1))
+		sleep "$download_wait"
+	done
+}
+
+download_attempts=3
+download_wait=10
 problems=false
 : >"$work/all"
 
@@ -111,6 +140,10 @@ promtool, tofu and the providers are Go programs. These are the modules
 linked into them, as their build information lists them, each with its
 license and notice files.
 EOF
+
+if ! download "$work/modules"; then
+	exit 1
+fi
 
 failed=""
 while read -r module; do
