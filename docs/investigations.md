@@ -145,9 +145,12 @@ The model sees the built-in tools and the tools of the route's sources:
   change, instead of only describing the fix in the report. The model first
   reads what the action needs: for a change to files, the current content of
   each file, read with a source such as [GitHub](sources/github.md). It
-  proposes nothing when no action fits, when a rollback has no change to
-  blame, when a silence would hide a real problem, or when the verdict is
-  inconclusive. Without `propose_action` the prompt has no such text.
+  proposes nothing when no action fits, when it cannot read the whole
+  current content of a file the action changes, when a rollback has no
+  change to blame, when a silence would hide a real problem, or when the
+  verdict is inconclusive. For a duplicate or a known issue it also proposes
+  nothing, and points to the open incident or ticket instead. Without
+  `propose_action` the prompt has no such text.
 - **Source tools** are named `<source>__<tool>`, for example
   `signoz__search_logs`. A route's `sources` list limits them to those
   sources; without one, every source's tools are offered. See

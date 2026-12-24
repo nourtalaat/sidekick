@@ -26,7 +26,7 @@ import (
 var update = flag.Bool("update", false, "rewrite the golden files in fixture/")
 
 // systemTemplateSum is the SHA-256 of system.tmpl at the current Version.
-const systemTemplateSum = "0ffd0d0a74bf0283bbdc3a5fc85ad5ee1b3d4466e5c87d9935ee33122aff2fd0"
+const systemTemplateSum = "f22d371263030b83b74d509fe28fffd0e34121256cf66f5dfc85a8ef6941c466"
 
 func TestBuildGolden(t *testing.T) {
 	t.Parallel()
@@ -234,6 +234,8 @@ func TestBuildProposeRule(t *testing.T) {
 				require.Equal(t, systemPromptWithActions, req.System[0].Text)
 				require.Contains(t, req.System[0].Text, "You have the propose_action tool.")
 				require.Contains(t, req.System[0].Text, "propose it before you call submit_verdict")
+				require.Contains(t, req.System[0].Text, "If you cannot read all of an existing file that the action changes")
+				require.Contains(t, req.System[0].Text, "If your verdict is duplicate or known_issue, propose nothing either")
 			} else {
 				require.Equal(t, systemPrompt, req.System[0].Text)
 				require.NotContains(t, req.System[0].Text, action.ProposeActionTool)
