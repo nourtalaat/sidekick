@@ -5,6 +5,7 @@ package api_test
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -662,7 +663,7 @@ func TestReadWriteRoutes(t *testing.T) {
 		wantUntrus bool
 	}{
 		{name: "a trusted intake", who: adminCaller, body: route("write", nil), wantStatus: http.StatusCreated},
-		{name: "an admin token", who: adminTokenCaller, body: route("write", nil), wantStatus: http.StatusCreated},
+		{name: "an admin token", who: adminTokenCaller, body: route("write", nil), wantStatus: http.StatusForbidden},
 		{name: "a responder", who: responderCaller, body: route("write", nil), wantStatus: http.StatusForbidden},
 		{
 			name: "a runtime listener, which is never trusted", who: adminCaller,
@@ -782,6 +783,162 @@ func TestReadWriteRoutesRefuseApprovalOnlyActions(t *testing.T) {
 		require.Equal(t, wantMessage, ruleProblemOf(t, rec).fieldMessages()["actions[0]"])
 		require.Empty(t, s.ruleAudits(t))
 	})
+}
+
+// readWriteRefusal is the answer to a token that asks for a route change
+// only a signed-in admin may make.
+const readWriteRefusal = "Only a signed-in admin can turn on read + write mode for a route, change a route that is in it, or set allowUntrustedWrite."
+
+func TestOnlyASignedInAdminTurnsOnReadWrite(t *testing.T) {
+	t.Parallel()
+
+	body := func(mode string, change map[string]any) map[string]any {
+		b := map[string]any{
+			"match": map[string]any{"intake": []string{"alertmanager"}}, "outputs": []string{"slack-thread"}, "mode": mode,
+		}
+
+		if mode != "read-only" {
+			b["actions"] = []string{"monitor-note"}
+		}
+
+		return withKeys(b, change)
+	}
+
+	const path = "/api/v1/routes/write"
+
+	tests := []struct {
+		name string
+		// stored is the route the admin saved before the request, if any.
+		stored map[string]any
+		// disabled turns the stored route off before the request.
+		disabled bool
+		method   string
+		body     map[string]any
+		// wantAdmin and wantToken are the statuses for a signed-in admin
+		// and for an admin token.
+		wantAdmin, wantToken int
+		// wantNoChange is set for a request that changes nothing for
+		// anyone.
+		wantNoChange bool
+	}{
+		{name: "create a read-only route", method: http.MethodPost, body: body("read-only", nil), wantAdmin: http.StatusCreated, wantToken: http.StatusCreated},
+		{name: "create an approved route", method: http.MethodPost, body: body("approved", nil), wantAdmin: http.StatusCreated, wantToken: http.StatusCreated},
+		{name: "create a read-write route", method: http.MethodPost, body: body("read-write", nil), wantAdmin: http.StatusCreated, wantToken: http.StatusForbidden},
+		{
+			name: "create an approved route with allowUntrustedWrite", method: http.MethodPost,
+			body: body("approved", map[string]any{"allowUntrustedWrite": true}), wantAdmin: http.StatusCreated, wantToken: http.StatusForbidden,
+		},
+		{
+			name: "change a read-only route to approved", stored: body("read-only", nil), method: http.MethodPut,
+			body: body("approved", map[string]any{"version": 1, "enabled": true}), wantAdmin: http.StatusOK, wantToken: http.StatusOK,
+		},
+		{
+			name: "edit an approved route", stored: body("approved", nil), method: http.MethodPut,
+			body: body("approved", map[string]any{"version": 1, "enabled": true, "priority": 7}), wantAdmin: http.StatusOK, wantToken: http.StatusOK,
+		},
+		{
+			name: "change an approved route to read-write", stored: body("approved", nil), method: http.MethodPut,
+			body: body("read-write", map[string]any{"version": 1, "enabled": true}), wantAdmin: http.StatusOK, wantToken: http.StatusForbidden,
+		},
+		{
+			name: "set allowUntrustedWrite on an approved route", stored: body("approved", nil), method: http.MethodPut,
+			body: body("approved", map[string]any{"version": 1, "enabled": true, "allowUntrustedWrite": true}), wantAdmin: http.StatusOK, wantToken: http.StatusForbidden,
+		},
+		{
+			name: "edit a read-write route", stored: body("read-write", nil), method: http.MethodPut,
+			body: body("read-write", map[string]any{"version": 1, "enabled": true, "priority": 7}), wantAdmin: http.StatusOK, wantToken: http.StatusForbidden,
+		},
+		{
+			name: "change a read-write route to approved", stored: body("read-write", nil), method: http.MethodPut,
+			body: body("approved", map[string]any{"version": 1, "enabled": true}), wantAdmin: http.StatusOK, wantToken: http.StatusForbidden,
+		},
+		{
+			name: "turn a read-write route off", stored: body("read-write", nil), method: http.MethodPut,
+			body: body("read-write", map[string]any{"version": 1, "enabled": false}), wantAdmin: http.StatusOK, wantToken: http.StatusForbidden,
+		},
+		{
+			name: "turn a read-write route on", stored: body("read-write", nil), disabled: true, method: http.MethodPut,
+			body: body("read-write", map[string]any{"version": 2, "enabled": true}), wantAdmin: http.StatusOK, wantToken: http.StatusForbidden,
+		},
+		{
+			name: "save a read-write route as it is", stored: body("read-write", nil), method: http.MethodPut,
+			body: body("read-write", map[string]any{"version": 1, "enabled": true}), wantAdmin: http.StatusOK, wantToken: http.StatusOK, wantNoChange: true,
+		},
+		{
+			name: "delete a read-write route", stored: body("read-write", nil), method: http.MethodDelete,
+			wantAdmin: http.StatusNoContent, wantToken: http.StatusNoContent,
+		},
+	}
+
+	for _, tt := range tests {
+		for _, who := range []ruleCaller{adminCaller, adminTokenCaller} {
+			t.Run(tt.name+" by "+who.name, func(t *testing.T) {
+				t.Parallel()
+
+				s := setupRules(t)
+
+				if tt.stored != nil {
+					rec := s.sendRule(t, adminCaller, http.MethodPost, "/api/v1/routes", withKeys(tt.stored, map[string]any{"name": "write"}))
+					require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+				}
+
+				if tt.disabled {
+					rec := s.sendRule(t, adminCaller, http.MethodPut, path, withKeys(tt.stored, map[string]any{"version": 1, "enabled": false}))
+					require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+				}
+
+				routes, audits := s.listRoutes(t, viewerCaller), s.ruleAudits(t)
+
+				var rec *httptest.ResponseRecorder
+
+				switch tt.method {
+				case http.MethodPost:
+					rec = s.sendRule(t, who, tt.method, "/api/v1/routes", withKeys(tt.body, map[string]any{"name": "write"}))
+				case http.MethodPut:
+					rec = s.sendRule(t, who, tt.method, path, tt.body)
+				default:
+					rec = s.sendRule(t, who, tt.method, path, nil)
+				}
+
+				want := tt.wantAdmin
+				if who.name == adminTokenCaller.name {
+					want = tt.wantToken
+				}
+
+				require.Equal(t, want, rec.Code, rec.Body.String())
+
+				if want == http.StatusForbidden {
+					p := ruleProblemOf(t, rec)
+					require.Equal(t, readWriteRefusal, p.Detail)
+					require.Empty(t, p.Code)
+				}
+
+				if want == http.StatusForbidden || tt.wantNoChange {
+					require.Equal(t, routes, s.listRoutes(t, viewerCaller), "nothing is stored")
+					require.Equal(t, audits, s.ruleAudits(t), "nothing is audited")
+
+					return
+				}
+
+				require.NotEqual(t, routes, s.listRoutes(t, viewerCaller))
+
+				now := s.ruleAudits(t)
+				require.Len(t, now, len(audits)+1)
+
+				kind, id := wantActor(who)
+				require.Equal(t, kind, now[len(audits)].ActorKind)
+				require.Equal(t, id, now[len(audits)].ActorID)
+			})
+		}
+	}
+}
+
+// withKeys returns a copy of body with the keys of change set.
+func withKeys(body, change map[string]any) map[string]any {
+	out := maps.Clone(body)
+	maps.Copy(out, change)
+
+	return out
 }
 
 func TestUpdateRouteToReadWrite(t *testing.T) {

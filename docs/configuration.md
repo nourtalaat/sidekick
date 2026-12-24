@@ -5366,8 +5366,12 @@ an alert comes from outside. So it is limited to senders you control:
   comes from whoever is in the thread or signed in and its text steers the
   model. `allowUntrustedWrite` does not change this: it is about the senders
   the config names.
-- Only the config file and an admin in the web UI or the API can set
-  `read-write`. Slack commands cannot.
+- `read-write` is set in the config file, or by a person in the web UI.
+  Only a signed-in admin can turn on read + write mode for a route, change a
+  route that is in it, or set `allowUntrustedWrite`. An API token cannot,
+  even one with the admin role; it can still delete such a route. Slack
+  commands cannot set `read-write`. An admin can still change other fields
+  of such a route with `/sidekick route set`.
 
 ```yaml
 routes:

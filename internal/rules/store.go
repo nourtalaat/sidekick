@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/nourtalaat/sidekick/internal/action"
 	"github.com/nourtalaat/sidekick/internal/audit"
 	"github.com/nourtalaat/sidekick/internal/config"
 	"github.com/nourtalaat/sidekick/internal/store/db"
@@ -46,6 +47,11 @@ var (
 	// ErrStale means the rule was changed since the version the caller
 	// read, so the caller's copy is out of date.
 	ErrStale = errors.New("the rule was changed since it was read")
+	// ErrNeedsPerson means the change is one that only a person may make:
+	// it turns on read + write mode for a route, changes a route that is in
+	// it, or sets allowUntrustedWrite. Any other actor, such as an API
+	// token, is refused, whatever its role.
+	ErrNeedsPerson = errors.New("only a person can turn on read + write mode for a route, change a route that is in it, or set allowUntrustedWrite")
 )
 
 // Actor is who makes a change. The audit log records it, and the rule's
@@ -268,15 +274,17 @@ func (s *Store) RemoveListener(ctx context.Context, actor Actor, name string) (s
 // SetRoute changes the runtime route named name for actor, or creates it
 // from config.NewRoute when it does not exist. change edits the route; an
 // error from it is returned as it is, wrapped. The result must pass the
-// runtime route checks, or the error wraps config.Errors. A change that
-// leaves the route as it was writes nothing.
+// runtime route checks, or the error wraps config.Errors. The error wraps
+// ErrNeedsPerson when only a person may make the change and actor is not
+// one. A change that leaves the route as it was writes nothing.
 func (s *Store) SetRoute(ctx context.Context, actor Actor, name string, change func(r *Route) error) (RouteChange, error) {
 	return s.editRoute(ctx, actor, name, routeEdit{rule: routeUpsert}, change)
 }
 
 // CreateRoute saves a new runtime route for actor. The error wraps
 // config.Errors when the route fails the checks, ErrFileRule when the file
-// has a route of that name, and ErrExists when a runtime one has it.
+// has a route of that name, ErrExists when a runtime one has it, and
+// ErrNeedsPerson when only a person may create it and actor is not one.
 func (s *Store) CreateRoute(ctx context.Context, actor Actor, r config.Route) (RouteChange, error) {
 	return s.editRoute(ctx, actor, r.Name, routeEdit{rule: routeCreateOnly}, func(rt *Route) error {
 		rt.Config = cloneRoute(r)
@@ -290,7 +298,9 @@ func (s *Store) CreateRoute(ctx context.Context, actor Actor, r config.Route) (R
 // different stored one means someone changed the route since, and the
 // error wraps ErrStale. The error wraps config.Errors when the route
 // fails the checks, ErrFileRule when the file has a route of that name,
-// and ErrNotFound when no runtime route has it.
+// ErrNotFound when no runtime route has it, and ErrNeedsPerson when only a
+// person may make the change and actor is not one. A change that leaves
+// the route as it was writes nothing.
 func (s *Store) ReplaceRoute(ctx context.Context, actor Actor, version int, r config.Route, enabled bool) (RouteChange, error) {
 	return s.editRoute(ctx, actor, r.Name, routeEdit{rule: routeUpdateOnly, version: version}, func(rt *Route) error {
 		rt.Config = cloneRoute(r)
@@ -406,6 +416,10 @@ func (s *Store) editRoute(ctx context.Context, actor Actor, name string, edit ro
 		res.Changed = res.Created || changed
 		if !res.Changed {
 			return nil
+		}
+
+		if actor.Kind != audit.ActorUser && needsPerson(res.Old.Config, res.New.Config) {
+			return ErrNeedsPerson
 		}
 
 		if err := s.checkRoute(ctx, q, res.New.Config); err != nil {
@@ -553,6 +567,12 @@ func load(ctx context.Context, q db.DBTX) (Runtime, error) {
 	}
 
 	return rt, nil
+}
+
+// needsPerson reports whether only a person may change the route before
+// into after.
+func needsPerson(before, after config.Route) bool {
+	return before.Mode == action.ReadWrite || after.Mode == action.ReadWrite || after.AllowUntrustedWrite
 }
 
 // cloneRoute copies r deeply enough that changing its lists, labels and
