@@ -96,7 +96,8 @@ func (m *MR) prepare(ctx context.Context, raw json.RawMessage, snap *action.Snap
 
 // checkLines counts the lines the changes add and remove together. A change
 // that touches more than the limit, a file that is already as the model
-// wants it, and a delete of a file that does not exist are refused.
+// wants it, a delete of a file that does not exist, and a file that would get
+// a redaction placeholder in place of a real value are refused.
 func (m *MR) checkLines(l *loaded) error {
 	left := m.limits.MaxChangedLines
 
@@ -114,6 +115,10 @@ func (m *MR) checkLines(l *loaded) error {
 
 		if f.Exists && !c.Deleted() && f.Text == updated {
 			return gitchange.Refuse(fmt.Errorf("%w: path %q already has this content; leave it out of the files", action.ErrPermanent, c.Path))
+		}
+
+		if err := gitchange.CheckPlaceholders(c, f.Text, f.Exists); err != nil {
+			return fmt.Errorf("check for hidden values: %w", err)
 		}
 
 		n, within := gitchange.ChangedLines(f.Text, updated, left)
