@@ -15,5 +15,5 @@ falsePositiveSigns:
   - The alert fired on very little data, such as a few requests or a single host.
   - The threshold sits inside the service's normal range.
 verdictHints:
-  falsePositive: Propose a concrete monitor change, such as a higher threshold, a longer duration or a filter.
+  falsePositive: The fix is a concrete monitor change, such as a higher threshold, a longer duration or a filter.
   inconclusive: Say which checks you could not run and what data would settle the question.
