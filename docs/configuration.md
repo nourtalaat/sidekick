@@ -5029,7 +5029,7 @@ commonCauses:
 falsePositiveSigns:
   - Very low request volume during the window.
 verdictHints:                      # also truePositive, inconclusive, duplicate,
-  falsePositive: Propose a minimum request rate condition.   # knownIssue, flapping
+  falsePositive: The fix is a minimum request rate condition.   # knownIssue, flapping
 budgets:                           # where the route sets one too, the lower
   maxToolCalls: 30                 # of the two limits applies; also
   maxWallTime: 5m                  # maxTokens and maxCostUSD
