@@ -149,6 +149,19 @@ func TestSnapshotOfAV2Rule(t *testing.T) {
 	}, changes)
 }
 
+func TestASnapshotWithAPlaceholderIsRefused(t *testing.T) {
+	t.Parallel()
+
+	api, _ := newFakeSigNoz(t, storedV1)
+	a := newTestAction(t, api, limitsOf())
+
+	snap := proposed(t, a, paramsOf(`{"condition.target": 10, "labels.team": "[REDACTED:emails:3f9a1c]"}`))
+	require.ErrorContains(t, action.CheckPlaceholders(snap), "the new value of labels.team holds [REDACTED:emails:3f9a1c]")
+
+	snap = proposed(t, a, raiseTarget)
+	require.NoError(t, action.CheckPlaceholders(snap), "a change that leaves the field alone passes")
+}
+
 func TestSnapshotOfADelete(t *testing.T) {
 	t.Parallel()
 

@@ -26,6 +26,7 @@ func TestCommentValidate(t *testing.T) {
 		wantLimit bool
 	}{
 		{name: "an issue of an allowed project", projects: []string{"OPS"}, params: commentOps},
+		{name: "a body with a redaction placeholder", projects: []string{"OPS"}, params: `{"issue": "OPS-12", "body": "Asked by [REDACTED:emails:3f9a1c]."}`},
 		{name: "the key in lower case", projects: []string{"OPS"}, params: `{"issue": "ops-12", "body": "x"}`},
 		{name: "an issue ID", projects: []string{"OPS"}, params: `{"issue": "10042", "body": "x"}`},
 		{name: "an issue of another project", projects: []string{"ENG"}, params: commentOps, wantErr: "issue OPS-12: outside configured limits: the issue is not in one of limits.projects", wantLimit: true},
