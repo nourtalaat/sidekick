@@ -17,7 +17,7 @@ need, so the main Sidekick image stays small and holds none of them:
 | Tool | Version | License | Source |
 |---|---|---|---|
 | promtool (Prometheus) | 3.15.0 | Apache-2.0 | [prometheus/prometheus](https://github.com/prometheus/prometheus/tree/v3.15.0) |
-| OpenTofu | 1.13.1 | MPL-2.0 | [opentofu/opentofu](https://github.com/opentofu/opentofu/tree/v1.13.1) |
+| OpenTofu | 1.13.13 | MPL-2.0 | [opentofu/opentofu](https://github.com/opentofu/opentofu/tree/v1.13.13) |
 | Datadog provider | 4.25.0 | MPL-2.0 | [DataDog/terraform-provider-datadog](https://github.com/DataDog/terraform-provider-datadog/tree/v4.25.0) |
 | SigNoz provider | 0.1.5 | MPL-2.0 | [SigNoz/terraform-provider-signoz](https://github.com/SigNoz/terraform-provider-signoz/tree/v0.1.5) |
 | Grafana provider | 4.49.0 | MPL-2.0 | [grafana/terraform-provider-grafana](https://github.com/grafana/terraform-provider-grafana/tree/v4.49.0) |

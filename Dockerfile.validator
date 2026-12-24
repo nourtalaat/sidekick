@@ -42,7 +42,8 @@ RUN sh /src/scripts/validator-tools.sh /tools "$TARGETARCH"
 
 # NOTICE: the Go modules part from the repository, then the tools part.
 # NOTICE_MODULES=false leaves out the Go modules linked into the tools,
-# which takes downloading each of them, for test builds.
+# which takes downloading each of them, for test builds. The list of them
+# is checked either way.
 FROM tools AS notice
 
 ARG NOTICE_MODULES=true
